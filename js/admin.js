@@ -47,6 +47,7 @@ const elements = {
   couponCodeInput: document.getElementById('coupon-code'),
   couponTypeInput: document.getElementById('coupon-type'),
   couponValueInput: document.getElementById('coupon-value'),
+  couponMinimumInput: document.getElementById('coupon-minimum'),
   couponValueLabel: document.getElementById('coupon-value-label'),
   couponActiveInput: document.getElementById('coupon-active'),
   newCouponButton: document.getElementById('new-coupon-button'),
@@ -88,6 +89,7 @@ function renderCoupons() {
     <tr>
       <td class="admin-product-name"><code class="admin-category-slug">${escapeHTML(coupon.code)}</code></td>
       <td>${escapeHTML(formatCouponDiscount(coupon))}</td>
+      <td>${coupon.minimum_purchase_cents ? formatPrice(coupon.minimum_purchase_cents) : 'Sem mínimo'}</td>
       <td><span class="admin-status-badge ${coupon.is_active ? 'is-active' : 'is-inactive'}">${coupon.is_active ? 'Ativo' : 'Inativo'}</span></td>
       <td>
         <div class="admin-product-actions">
@@ -110,7 +112,7 @@ function clearMessage() {
 }
 
 async function loadCoupons() {
-  const rows = await request('coupons?select=code,discount_type,discount_value,is_active&order=code.asc');
+  const rows = await request('coupons?select=code,discount_type,discount_value,minimum_purchase_cents,is_active&order=code.asc');
   if (!Array.isArray(rows)) throw new Error('A resposta de cupons do Supabase é inválida.');
   state.coupons = rows;
   renderCoupons();
@@ -348,6 +350,7 @@ function editCoupon(coupon) {
   elements.couponValueInput.value = coupon.discount_type === 'percentage'
     ? String(coupon.discount_value)
     : (coupon.discount_value / 100).toFixed(2);
+  elements.couponMinimumInput.value = (coupon.minimum_purchase_cents / 100).toFixed(2).replace('.', ',');
   elements.couponActiveInput.checked = coupon.is_active;
   elements.couponFormTitle.textContent = 'Editar cupom';
   elements.saveCouponButton.textContent = 'Salvar alterações';
@@ -593,10 +596,16 @@ elements.couponForm.addEventListener('submit', async event => {
       if (discountValue == null || discountValue < 1) throw new Error('Informe um desconto fixo maior que zero.');
     }
 
+    const minimumPurchase = parsePrice(elements.couponMinimumInput.value, 'Compra mínima');
+    if (minimumPurchase == null) {
+      throw new Error('Informe a compra mínima ou use 0,00 para não exigir mínimo.');
+    }
+
     const payload = {
       code,
       discount_type: discountType,
       discount_value: discountValue,
+      minimum_purchase_cents: minimumPurchase,
       is_active: elements.couponActiveInput.checked,
     };
     const isEditing = Boolean(state.editingCouponCode);

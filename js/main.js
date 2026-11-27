@@ -343,7 +343,9 @@ function buildCard(product) {
         <div class="product-buttons">
           ${personalizeBtn}
           <button class="btn-buy" data-product="${safeName}">Quero Este!</button>
-          <button class="btn-add-cart" data-product="${safeName}" data-price="${escapeHTML(pricePix ?? '')}" title="Adicionar ao carrinho">🛒</button>
+          <button class="btn-add-cart" data-product="${safeName}" data-price="${escapeHTML(pricePix ?? '')}" title="Adicionar ao carrinho" aria-label="Adicionar ${safeName} ao carrinho">
+            <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+          </button>
         </div>
       </div>
     </article>`;

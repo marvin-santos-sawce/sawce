@@ -47,7 +47,7 @@ from public.products
 join public.categories on categories.id = products.category_id;
 ```
 
-The storefront and admin category tab require this migration. To add the coupon table and seed `SAWCEFRIDAY` (R$ 50 off) and `SAWCE15` (15% off), also run [`coupons-migration.sql`](./coupons-migration.sql) after `admin-access.sql`. The admin panel's **Cupons** tab can create, edit, activate/deactivate, or remove coupons.
+The storefront and admin category tab require this migration. To add the coupon table and seed `SAWCEFRIDAY` (R$ 50 off on purchases of at least R$ 200) and `SAWCE15` (15% off), also run [`coupons-migration.sql`](./coupons-migration.sql) after `admin-access.sql`. The admin panel's **Cupons** tab can create, edit, activate/deactivate, or remove coupons, and set a minimum purchase amount (use R$ 0 for no minimum).
 
 Create each administrator in **Authentication → Users** (invite or add the account), then add their account to the allowlist from SQL Editor. Replace the example email with each administrator's exact account email:
 

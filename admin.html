@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Painel administrativo — Sawce Company</title>
+  <title>Admin - Sawce Company</title>
   <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/jpeg" href="assets/sawce-favicon.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -251,6 +252,11 @@
                   <label id="coupon-value-label" for="coupon-value">Desconto (R$)</label>
                   <input id="coupon-value" name="discountValue" type="text" inputmode="decimal" placeholder="50,00" required />
                 </div>
+                <div class="admin-field">
+                  <label for="coupon-minimum">Compra mínima (R$)</label>
+                  <input id="coupon-minimum" name="minimumPurchase" type="text" inputmode="decimal" value="0,00" required />
+                  <small class="admin-field-help">Use 0,00 para não exigir valor mínimo.</small>
+                </div>
                 <label class="admin-toggle">
                   <input id="coupon-active" name="active" type="checkbox" checked />
                   <span><strong>Cupom ativo</strong><small>Cupons ativos podem ser aplicados no carrinho.</small></span>
@@ -269,6 +275,7 @@
                     <tr>
                       <th scope="col">Código</th>
                       <th scope="col">Desconto</th>
+                      <th scope="col">Compra mínima</th>
                       <th scope="col">Status</th>
                       <th scope="col">Ações</th>
                     </tr>

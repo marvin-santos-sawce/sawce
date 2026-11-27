@@ -5,9 +5,41 @@ create table if not exists public.coupons (
     (discount_type = 'fixed' and discount_value > 0)
     or (discount_type = 'percentage' and discount_value between 1 and 100)
   ),
+  minimum_purchase_cents integer not null default 0
+    constraint coupons_minimum_purchase_cents_check check (minimum_purchase_cents >= 0),
   is_active boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+do $$
+begin
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'coupons'
+      and column_name = 'minimum_purchase_cents'
+  ) then
+    alter table public.coupons
+      add column minimum_purchase_cents integer not null default 0;
+
+    update public.coupons
+    set minimum_purchase_cents = 20000
+    where code = 'SAWCEFRIDAY';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.coupons'::regclass
+      and conname = 'coupons_minimum_purchase_cents_check'
+  ) then
+    alter table public.coupons
+      add constraint coupons_minimum_purchase_cents_check
+      check (minimum_purchase_cents >= 0);
+  end if;
+end
+$$;
 
 alter table public.coupons enable row level security;
 
@@ -39,8 +71,8 @@ create policy "Admins can manage coupons"
     )
   );
 
-insert into public.coupons (code, discount_type, discount_value, is_active)
+insert into public.coupons (code, discount_type, discount_value, minimum_purchase_cents, is_active)
 values
-  ('SAWCEFRIDAY', 'fixed', 5000, true),
-  ('SAWCE15', 'percentage', 15, true)
+  ('SAWCEFRIDAY', 'fixed', 5000, 20000, true),
+  ('SAWCE15', 'percentage', 15, 0, true)
 on conflict (code) do nothing;

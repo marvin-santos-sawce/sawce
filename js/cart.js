@@ -80,8 +80,14 @@ window.CART = {
     }, 0);
   },
 
+  isCouponEligible() {
+    if (!this.coupon) return false;
+    const minimumPurchase = Number(this.coupon.minimum_purchase_cents || 0);
+    return Number.isFinite(minimumPurchase) && Math.round(this.getTotal() * 100) >= minimumPurchase;
+  },
+
   getDiscount() {
-    if (!this.coupon) return 0;
+    if (!this.isCouponEligible()) return 0;
     const subtotal = this.getTotal();
     const discount = this.coupon.discount_type === 'percentage'
       ? subtotal * this.coupon.discount_value / 100
@@ -126,7 +132,7 @@ window.CART = {
 
     try {
       const query = new URLSearchParams({
-        select: 'code,discount_type,discount_value',
+        select: 'code,discount_type,discount_value,minimum_purchase_cents',
         code: `eq.${normalizedCode}`,
         is_active: 'eq.true',
         limit: '1',
@@ -142,7 +148,17 @@ window.CART = {
         return;
       }
 
-      this.coupon = coupons[0];
+      const coupon = coupons[0];
+      const minimumPurchase = Number(coupon.minimum_purchase_cents || 0);
+      if (Math.round(this.getTotal() * 100) < minimumPurchase) {
+        this.setCouponMessage(
+          `Este cupom exige uma compra mínima de R$ ${this.formatCurrency(minimumPurchase / 100)}.`,
+          true
+        );
+        return;
+      }
+
+      this.coupon = coupon;
       document.getElementById('cart-coupon-input').value = this.coupon.code;
       this.setCouponMessage('Cupom aplicado com sucesso.');
       this.updateTotalDisplay();
@@ -239,9 +255,19 @@ window.CART = {
     const discount = this.getDiscount();
     totalValue.textContent = `R$ ${this.formatCurrency(this.getFinalTotal())}`;
     if (discountRow && couponCode && discountValue) {
-      discountRow.hidden = !this.coupon;
-      couponCode.textContent = this.coupon ? `(${this.coupon.code})` : '';
+      const couponEligible = this.isCouponEligible();
+      discountRow.hidden = !couponEligible;
+      couponCode.textContent = couponEligible ? `(${this.coupon.code})` : '';
       discountValue.textContent = `− R$ ${this.formatCurrency(discount)}`;
+      if (this.coupon && !couponEligible) {
+        const minimumPurchase = Number(this.coupon.minimum_purchase_cents || 0);
+        this.setCouponMessage(
+          `Adicione produtos até atingir o mínimo de R$ ${this.formatCurrency(minimumPurchase / 100)} para usar este cupom.`,
+          true
+        );
+      } else if (couponEligible) {
+        this.setCouponMessage('Cupom aplicado com sucesso.');
+      }
     }
   },
 
@@ -270,7 +296,7 @@ window.CART = {
 
     const formattedSubtotal = this.formatCurrency(this.getTotal());
     const formattedTotal = this.formatCurrency(this.getFinalTotal());
-    const discountLine = this.coupon
+    const discountLine = this.isCouponEligible()
       ? ` Cupom ${this.coupon.code}: − R$ ${this.formatCurrency(this.getDiscount())}.`
       : '';
 
