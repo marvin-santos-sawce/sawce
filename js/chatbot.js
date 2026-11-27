@@ -15,6 +15,7 @@ const CHATBOT_CLOSE_ICON = `
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
     <path d="m6 6 12 12M18 6 6 18" />
   </svg>`;
+const FLOATING_POSITIONS_KEY = 'sawce-floating-positions';
 
 const chatbotQuestions = [
   {
@@ -56,6 +57,110 @@ function createChatbotButton(label, className, onClick) {
   return button;
 }
 
+function makeFloatingControlDraggable(element, name, positions) {
+  const isValidPosition = position =>
+    Number.isFinite(position?.x) && position.x >= 0 && position.x <= 1 &&
+    Number.isFinite(position?.y) && position.y >= 0 && position.y <= 1;
+
+  const setPosition = position => {
+    const bounds = element.getBoundingClientRect();
+    const maxLeft = Math.max(0, window.innerWidth - bounds.width);
+    const maxTop = Math.max(0, window.innerHeight - bounds.height);
+    element.style.left = `${Math.round(position.x * maxLeft)}px`;
+    element.style.top = `${Math.round(position.y * maxTop)}px`;
+    element.style.right = 'auto';
+    element.style.bottom = 'auto';
+  };
+
+  if (isValidPosition(positions[name])) {
+    setPosition(positions[name]);
+  }
+
+  let drag = null;
+  let suppressClick = false;
+  let suppressClickTimer;
+
+  element.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    suppressClick = false;
+    clearTimeout(suppressClickTimer);
+
+    const bounds = element.getBoundingClientRect();
+    drag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: bounds.left,
+      top: bounds.top,
+      moved: false,
+    };
+    element.classList.add('is-dragging');
+    element.setPointerCapture(event.pointerId);
+  });
+
+  element.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(deltaX, deltaY) < 5) return;
+
+    drag.moved = true;
+    const bounds = element.getBoundingClientRect();
+    const maxLeft = Math.max(0, window.innerWidth - bounds.width);
+    const maxTop = Math.max(0, window.innerHeight - bounds.height);
+    const left = Math.min(maxLeft, Math.max(0, drag.left + deltaX));
+    const top = Math.min(maxTop, Math.max(0, drag.top + deltaY));
+    element.style.left = `${left}px`;
+    element.style.top = `${top}px`;
+    element.style.right = 'auto';
+    element.style.bottom = 'auto';
+    event.preventDefault();
+  });
+
+  const finishDrag = event => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+
+    if (drag.moved) {
+      const bounds = element.getBoundingClientRect();
+      const maxLeft = Math.max(0, window.innerWidth - bounds.width);
+      const maxTop = Math.max(0, window.innerHeight - bounds.height);
+      positions[name] = {
+        x: maxLeft ? bounds.left / maxLeft : 0,
+        y: maxTop ? bounds.top / maxTop : 0,
+      };
+      try {
+        localStorage.setItem(FLOATING_POSITIONS_KEY, JSON.stringify(positions));
+      } catch (error) {
+        console.error('Não foi possível salvar a posição dos controles flutuantes:', error);
+      }
+
+      suppressClick = true;
+      clearTimeout(suppressClickTimer);
+      suppressClickTimer = window.setTimeout(() => {
+        suppressClick = false;
+      }, 500);
+    }
+
+    drag = null;
+    element.classList.remove('is-dragging');
+  };
+
+  element.addEventListener('pointerup', finishDrag);
+  element.addEventListener('pointercancel', finishDrag);
+  element.addEventListener('click', event => {
+    if (!suppressClick) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    suppressClick = false;
+    clearTimeout(suppressClickTimer);
+  }, true);
+
+  return () => {
+    if (!drag && isValidPosition(positions[name])) setPosition(positions[name]);
+  };
+}
+
 function initChatbot() {
   if (document.getElementById('chatbot-widget')) return;
 
@@ -76,10 +181,10 @@ function initChatbot() {
       </header>
       <div class="chatbot-messages" id="chatbot-messages" aria-live="polite"></div>
     </section>
-    <a class="whatsapp-float" href="https://wa.me/${CHATBOT_WHATSAPP}" target="_blank" rel="noopener noreferrer" aria-label="Fale conosco pelo WhatsApp">
+    <button type="button" class="whatsapp-float" aria-label="Fale conosco pelo WhatsApp" title="Arraste para mover">
       <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
-    </a>
-    <button type="button" class="chatbot-btn" id="chatbot-btn" aria-label="Abrir chat de dúvidas" aria-controls="chatbot-window" aria-expanded="false">
+    </button>
+    <button type="button" class="chatbot-btn" id="chatbot-btn" aria-label="Abrir chat de dúvidas" aria-controls="chatbot-window" aria-expanded="false" title="Arraste para mover">
       ${CHATBOT_BOT_ICON}
     </button>
   `;
@@ -89,6 +194,29 @@ function initChatbot() {
   const windowElement = container.querySelector('#chatbot-window');
   const closeButton = container.querySelector('#chatbot-close');
   const messages = container.querySelector('#chatbot-messages');
+  const whatsappButton = container.querySelector('.whatsapp-float');
+  let floatingPositions = {};
+  try {
+    const savedPositions = localStorage.getItem(FLOATING_POSITIONS_KEY);
+    const parsedPositions = savedPositions ? JSON.parse(savedPositions) : {};
+    floatingPositions = parsedPositions && typeof parsedPositions === 'object' && !Array.isArray(parsedPositions)
+      ? parsedPositions
+      : {};
+  } catch (error) {
+    console.error('Não foi possível carregar a posição dos controles flutuantes:', error);
+  }
+  const repositionControls = [
+    makeFloatingControlDraggable(whatsappButton, 'whatsapp', floatingPositions),
+    makeFloatingControlDraggable(button, 'chatbot', floatingPositions),
+  ];
+
+  window.addEventListener('resize', () => {
+    repositionControls.forEach(reposition => reposition());
+  });
+
+  whatsappButton.addEventListener('click', () => {
+    window.open(`https://wa.me/${CHATBOT_WHATSAPP}`, '_blank', 'noopener,noreferrer');
+  });
 
   const appendMessage = (text, type = 'bot') => {
     const message = document.createElement('div');

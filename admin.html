@@ -22,7 +22,7 @@
     <div class="admin-login-card">
       <div class="admin-login-mark" aria-hidden="true">S</div>
       <h1>Acesso administrativo</h1>
-      <p>Entre com uma conta autorizada para gerenciar o catálogo.</p>
+      <p>Entre com uma conta autorizada para gerenciar o catálogo e os cupons.</p>
       <form id="login-form">
         <label for="login-email">E-mail</label>
         <input id="login-email" name="email" type="email" autocomplete="username" placeholder="voce@empresa.com" required />
@@ -44,6 +44,9 @@
         </button>
         <button class="admin-nav-item" type="button" data-view="categories">
           <span aria-hidden="true">▰</span> Categorias
+        </button>
+        <button class="admin-nav-item" type="button" data-view="coupons">
+          <span aria-hidden="true">％</span> Cupons
         </button>
         <a class="admin-nav-item" href="index.html"><span aria-hidden="true">↗</span> Ver loja</a>
       </nav>
@@ -213,6 +216,67 @@
                 </table>
               </div>
               <p id="categories-empty" class="admin-empty" hidden>Nenhuma categoria cadastrada.</p>
+            </div>
+          </section>
+
+          <section id="coupons-view" class="admin-coupon-view" hidden>
+            <div class="admin-page-heading">
+              <div>
+                <h2>Gerenciamento de cupons</h2>
+                <p>Crie descontos por valor fixo ou percentual e controle sua disponibilidade.</p>
+              </div>
+              <button id="new-coupon-button" class="admin-button admin-button--primary" type="button">
+                <span aria-hidden="true">＋</span> Novo cupom
+              </button>
+            </div>
+
+            <form id="coupon-form" class="admin-category-form" hidden>
+              <div>
+                <span class="admin-eyebrow">PROMOÇÕES</span>
+                <h3 id="coupon-form-title">Novo cupom</h3>
+              </div>
+              <div class="admin-category-fields">
+                <div class="admin-field">
+                  <label for="coupon-code">Código</label>
+                  <input id="coupon-code" name="code" maxlength="40" placeholder="Ex.: SAWCE15" required />
+                </div>
+                <div class="admin-field">
+                  <label for="coupon-type">Tipo de desconto</label>
+                  <select id="coupon-type" name="discountType" required>
+                    <option value="fixed">Valor fixo (R$)</option>
+                    <option value="percentage">Percentual (%)</option>
+                  </select>
+                </div>
+                <div class="admin-field">
+                  <label id="coupon-value-label" for="coupon-value">Desconto (R$)</label>
+                  <input id="coupon-value" name="discountValue" type="text" inputmode="decimal" placeholder="50,00" required />
+                </div>
+                <label class="admin-toggle">
+                  <input id="coupon-active" name="active" type="checkbox" checked />
+                  <span><strong>Cupom ativo</strong><small>Cupons ativos podem ser aplicados no carrinho.</small></span>
+                </label>
+              </div>
+              <div class="admin-category-form-actions">
+                <button id="save-coupon-button" class="admin-button admin-button--primary" type="submit">Criar cupom</button>
+                <button id="cancel-coupon-button" class="admin-button admin-button--secondary" type="button">Cancelar</button>
+              </div>
+            </form>
+
+            <div class="admin-table-card">
+              <div class="admin-table-scroll">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Código</th>
+                      <th scope="col">Desconto</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="coupon-list"></tbody>
+                </table>
+              </div>
+              <p id="coupons-empty" class="admin-empty" hidden>Nenhum cupom cadastrado.</p>
             </div>
           </section>
         </section>

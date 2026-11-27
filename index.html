@@ -29,6 +29,18 @@
     </div>
     <div id="cart-items" class="cart-items"></div>
     <div class="cart-footer">
+      <form id="cart-coupon-form" class="cart-coupon-form">
+        <label for="cart-coupon-input">Cupom de desconto</label>
+        <div class="cart-coupon-entry">
+          <input id="cart-coupon-input" name="coupon" type="text" placeholder="Digite seu cupom" autocomplete="off" />
+          <button type="submit">Aplicar</button>
+        </div>
+        <p id="cart-coupon-message" class="cart-coupon-message" role="status" aria-live="polite"></p>
+      </form>
+      <div id="cart-discount-row" class="cart-discount-row" hidden>
+        <span>Desconto <strong id="cart-coupon-code"></strong>:</span>
+        <span id="cart-discount-value"></span>
+      </div>
       <div class="cart-total">
         <span>Total:</span>
         <span id="cart-total-value">R$ 0,00</span>

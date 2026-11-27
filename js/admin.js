@@ -5,10 +5,12 @@ const state = {
   accessToken: null,
   products: [],
   categories: [],
+  coupons: [],
   search: '',
   category: 'all',
   messageTimer: null,
   editingCategorySlug: null,
+  editingCouponCode: null,
   pendingDelete: null,
 };
 
@@ -22,6 +24,7 @@ const elements = {
   productsView: document.getElementById('products-view'),
   editorView: document.getElementById('product-editor-view'),
   categoriesView: document.getElementById('categories-view'),
+  couponsView: document.getElementById('coupons-view'),
   loginForm: document.getElementById('login-form'),
   logoutButton: document.getElementById('logout-button'),
   productForm: document.getElementById('product-form'),
@@ -37,6 +40,18 @@ const elements = {
   newCategoryButton: document.getElementById('new-category-button'),
   cancelCategoryButton: document.getElementById('cancel-category-button'),
   saveCategoryButton: document.getElementById('save-category-button'),
+  couponList: document.getElementById('coupon-list'),
+  couponsEmpty: document.getElementById('coupons-empty'),
+  couponForm: document.getElementById('coupon-form'),
+  couponFormTitle: document.getElementById('coupon-form-title'),
+  couponCodeInput: document.getElementById('coupon-code'),
+  couponTypeInput: document.getElementById('coupon-type'),
+  couponValueInput: document.getElementById('coupon-value'),
+  couponValueLabel: document.getElementById('coupon-value-label'),
+  couponActiveInput: document.getElementById('coupon-active'),
+  newCouponButton: document.getElementById('new-coupon-button'),
+  cancelCouponButton: document.getElementById('cancel-coupon-button'),
+  saveCouponButton: document.getElementById('save-coupon-button'),
   newProductButton: document.getElementById('new-product-button'),
   cancelEditButton: document.getElementById('cancel-edit-button'),
   saveProductButton: document.getElementById('save-product-button'),
@@ -62,6 +77,31 @@ function showMessage(message, kind = 'info') {
   }
 }
 
+function formatCouponDiscount(coupon) {
+  return coupon.discount_type === 'percentage'
+    ? `${coupon.discount_value}%`
+    : formatPrice(coupon.discount_value);
+}
+
+function renderCoupons() {
+  elements.couponList.innerHTML = state.coupons.map(coupon => `
+    <tr>
+      <td class="admin-product-name"><code class="admin-category-slug">${escapeHTML(coupon.code)}</code></td>
+      <td>${escapeHTML(formatCouponDiscount(coupon))}</td>
+      <td><span class="admin-status-badge ${coupon.is_active ? 'is-active' : 'is-inactive'}">${coupon.is_active ? 'Ativo' : 'Inativo'}</span></td>
+      <td>
+        <div class="admin-product-actions">
+          <button class="admin-icon-button" type="button" data-action="edit-coupon" data-code="${escapeHTML(coupon.code)}" aria-label="Editar cupom ${escapeHTML(coupon.code)}" title="Editar">✎</button>
+          <button class="admin-button admin-button--danger" type="button" data-action="delete-coupon" data-code="${escapeHTML(coupon.code)}" aria-label="Remover cupom ${escapeHTML(coupon.code)}" title="Remover">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </td>
+    </tr>`).join('');
+  elements.couponsEmpty.hidden = state.coupons.length !== 0;
+  elements.couponList.closest('.admin-table-card').classList.toggle('is-empty', state.coupons.length === 0);
+}
+
 function clearMessage() {
   clearTimeout(state.messageTimer);
   elements.messageText.textContent = '';
@@ -69,17 +109,28 @@ function clearMessage() {
   delete elements.message.dataset.kind;
 }
 
+async function loadCoupons() {
+  const rows = await request('coupons?select=code,discount_type,discount_value,is_active&order=code.asc');
+  if (!Array.isArray(rows)) throw new Error('A resposta de cupons do Supabase é inválida.');
+  state.coupons = rows;
+  renderCoupons();
+}
+
 function setView(view) {
   const isEditor = view === 'editor';
   const isCategories = view === 'categories';
-  elements.productsView.hidden = isEditor || isCategories;
+  const isCoupons = view === 'coupons';
+  elements.productsView.hidden = isEditor || isCategories || isCoupons;
   elements.editorView.hidden = !isEditor;
   elements.categoriesView.hidden = !isCategories;
+  elements.couponsView.hidden = !isCoupons;
   document.querySelectorAll('.admin-nav-item[data-view]').forEach(item => {
-    item.classList.toggle('is-active', item.dataset.view === (isCategories ? 'categories' : 'products'));
+    item.classList.toggle('is-active', item.dataset.view === view || (isEditor && item.dataset.view === 'products'));
   });
   if (isCategories) {
     elements.newCategoryButton.focus({ preventScroll: true });
+  } else if (isCoupons) {
+    elements.newCouponButton.focus({ preventScroll: true });
   } else if (!isEditor) {
     elements.searchInput.focus({ preventScroll: true });
   } else {
@@ -269,6 +320,42 @@ function resetCategoryForm() {
   state.editingCategorySlug = null;
 }
 
+function resetCouponForm() {
+  elements.couponForm.reset();
+  elements.couponCodeInput.disabled = false;
+  elements.couponActiveInput.checked = true;
+  elements.couponForm.hidden = true;
+  elements.couponFormTitle.textContent = 'Novo cupom';
+  elements.saveCouponButton.textContent = 'Criar cupom';
+  state.editingCouponCode = null;
+  updateCouponValueField();
+}
+
+function updateCouponValueField() {
+  const isPercentage = elements.couponTypeInput.value === 'percentage';
+  elements.couponValueInput.step = isPercentage ? '1' : '0.01';
+  elements.couponValueInput.min = isPercentage ? '1' : '0.01';
+  elements.couponValueInput.max = isPercentage ? '100' : '';
+  elements.couponValueInput.placeholder = isPercentage ? '15' : '50,00';
+  elements.couponValueLabel.textContent = isPercentage ? 'Desconto (%)' : 'Desconto (R$)';
+}
+
+function editCoupon(coupon) {
+  state.editingCouponCode = coupon.code;
+  elements.couponCodeInput.value = coupon.code;
+  elements.couponCodeInput.disabled = true;
+  elements.couponTypeInput.value = coupon.discount_type;
+  elements.couponValueInput.value = coupon.discount_type === 'percentage'
+    ? String(coupon.discount_value)
+    : (coupon.discount_value / 100).toFixed(2);
+  elements.couponActiveInput.checked = coupon.is_active;
+  elements.couponFormTitle.textContent = 'Editar cupom';
+  elements.saveCouponButton.textContent = 'Salvar alterações';
+  elements.couponForm.hidden = false;
+  updateCouponValueField();
+  elements.couponValueInput.focus();
+}
+
 function editCategory(category) {
   state.editingCategorySlug = category.slug;
   elements.categoryNameInput.value = category.name;
@@ -282,10 +369,11 @@ function editCategory(category) {
 function requestDelete(type, item) {
   state.pendingDelete = { type, item };
   const isCategory = type === 'category';
-  elements.deleteDialogTitle.textContent = isCategory ? 'Remover categoria?' : 'Remover produto?';
+  const isCoupon = type === 'coupon';
+  elements.deleteDialogTitle.textContent = isCategory ? 'Remover categoria?' : isCoupon ? 'Remover cupom?' : 'Remover produto?';
   elements.deleteDialogMessage.textContent = isCategory
     ? `Confirma a remoção da categoria "${item.name}"? Esta ação não pode ser desfeita.`
-    : `Confirma a remoção do produto "${item.name}"? Esta ação não pode ser desfeita.`;
+    : `Confirma a remoção do ${isCoupon ? 'cupom' : 'produto'} "${isCoupon ? item.code : item.name}"? Esta ação não pode ser desfeita.`;
   elements.confirmDeleteButton.disabled = false;
   elements.deleteDialog.showModal();
 }
@@ -402,6 +490,7 @@ elements.loginForm.addEventListener('submit', async event => {
     );
     await loadCategories();
     await loadProducts();
+    await loadCoupons();
     elements.loginSection.hidden = true;
     elements.app.hidden = false;
     elements.catalogSection.hidden = false;
@@ -419,13 +508,16 @@ elements.logoutButton.addEventListener('click', () => {
   state.accessToken = null;
   state.products = [];
   state.categories = [];
+  state.coupons = [];
   elements.app.hidden = true;
   elements.catalogSection.hidden = true;
   elements.loginSection.hidden = false;
   elements.productList.replaceChildren();
   elements.categoryList.replaceChildren();
+  elements.couponList.replaceChildren();
   resetForm();
   resetCategoryForm();
+  resetCouponForm();
   clearMessage();
 });
 
@@ -464,6 +556,69 @@ elements.newCategoryButton.addEventListener('click', () => {
 });
 
 elements.cancelCategoryButton.addEventListener('click', resetCategoryForm);
+
+elements.newCouponButton.addEventListener('click', () => {
+  resetCouponForm();
+  elements.couponForm.hidden = false;
+  elements.couponCodeInput.focus();
+});
+
+elements.cancelCouponButton.addEventListener('click', resetCouponForm);
+elements.couponTypeInput.addEventListener('change', updateCouponValueField);
+elements.couponCodeInput.addEventListener('input', () => {
+  elements.couponCodeInput.value = elements.couponCodeInput.value.toUpperCase().replace(/\s+/g, '');
+});
+
+elements.couponForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  clearMessage();
+  elements.saveCouponButton.disabled = true;
+
+  try {
+    const code = elements.couponCodeInput.value.trim().toUpperCase();
+    const discountType = elements.couponTypeInput.value;
+    const rawValue = elements.couponValueInput.value.trim().replace(',', '.');
+    if (!/^[A-Z0-9_-]{3,40}$/.test(code)) {
+      throw new Error('Use um código de 3 a 40 caracteres: letras, números, hífen ou sublinhado.');
+    }
+
+    let discountValue;
+    if (discountType === 'percentage') {
+      discountValue = Number(rawValue);
+      if (!Number.isInteger(discountValue) || discountValue < 1 || discountValue > 100) {
+        throw new Error('O desconto percentual deve ser um número inteiro entre 1 e 100.');
+      }
+    } else {
+      discountValue = parsePrice(rawValue, 'Desconto');
+      if (discountValue == null || discountValue < 1) throw new Error('Informe um desconto fixo maior que zero.');
+    }
+
+    const payload = {
+      code,
+      discount_type: discountType,
+      discount_value: discountValue,
+      is_active: elements.couponActiveInput.checked,
+    };
+    const isEditing = Boolean(state.editingCouponCode);
+    await request(isEditing
+      ? `coupons?code=eq.${encodeURIComponent(state.editingCouponCode)}`
+      : 'coupons', {
+      method: isEditing ? 'PATCH' : 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(payload),
+    });
+    resetCouponForm();
+    await loadCoupons();
+    showMessage(`Cupom "${code}" ${isEditing ? 'atualizado' : 'criado'}.`, 'success');
+  } catch (error) {
+    showMessage(error.message, 'error');
+  } finally {
+    elements.saveCouponButton.disabled = false;
+  }
+});
 
 elements.categoryNameInput.addEventListener('input', () => {
   if (!state.editingCategorySlug) {
@@ -582,6 +737,19 @@ elements.categoryList.addEventListener('click', event => {
   }
 });
 
+elements.couponList.addEventListener('click', event => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const coupon = state.coupons.find(item => item.code === button.dataset.code);
+  if (!coupon) return;
+
+  if (button.dataset.action === 'edit-coupon') {
+    editCoupon(coupon);
+  } else if (button.dataset.action === 'delete-coupon') {
+    requestDelete('coupon', coupon);
+  }
+});
+
 elements.confirmDeleteButton.addEventListener('click', async () => {
   const pending = state.pendingDelete;
   if (!pending) return;
@@ -597,6 +765,13 @@ elements.confirmDeleteButton.addEventListener('click', async () => {
       await loadCategories();
       await loadProducts();
       showMessage(`Categoria "${pending.item.name}" removida.`, 'success');
+    } else if (pending.type === 'coupon') {
+      await request(`coupons?code=eq.${encodeURIComponent(pending.item.code)}`, {
+        method: 'DELETE',
+        headers: { Prefer: 'return=minimal' },
+      });
+      await loadCoupons();
+      showMessage(`Cupom "${pending.item.code}" removido.`, 'success');
     } else {
       await request(`products?id=eq.${pending.item.id}`, {
         method: 'DELETE',
@@ -630,9 +805,12 @@ document.querySelectorAll('.admin-nav-item[data-view]').forEach(item => {
     if (item.dataset.view === 'products') {
       resetForm();
       setView('products');
-    } else {
+    } else if (item.dataset.view === 'categories') {
       resetCategoryForm();
       setView('categories');
+    } else {
+      resetCouponForm();
+      setView('coupons');
     }
   });
 });

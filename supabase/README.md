@@ -39,7 +39,15 @@ Reload the storefront and check that products and images load from the database.
 
 After importing the catalog, open **SQL Editor** and run [`admin-access.sql`](./admin-access.sql). This adds automatic IDs for new products, an administrator allowlist, row-level policies for writes, and a transactional save function for product details and images.
 
-To enable database-managed categories, run [`categories-migration.sql`](./categories-migration.sql) after `admin-access.sql`. It creates the categories table, seeds the four existing categories, and links products to their category without deleting existing product data. The storefront and admin category tab require this migration.
+To enable database-managed categories, run [`categories-migration.sql`](./categories-migration.sql) after `admin-access.sql`. It creates the categories table, seeds the four existing categories, and links products to their category without deleting existing product data. Each category has a generated `id`; `products.category_id` is kept in sync with the existing `products.category` slug, so both existing app code and ID-based joins work. For example:
+
+```sql
+select products.name, categories.name as category
+from public.products
+join public.categories on categories.id = products.category_id;
+```
+
+The storefront and admin category tab require this migration. To add the coupon table and seed `SAWCEFRIDAY` (R$ 50 off) and `SAWCE15` (15% off), also run [`coupons-migration.sql`](./coupons-migration.sql) after `admin-access.sql`. The admin panel's **Cupons** tab can create, edit, activate/deactivate, or remove coupons.
 
 Create each administrator in **Authentication → Users** (invite or add the account), then add their account to the allowlist from SQL Editor. Replace the example email with each administrator's exact account email:
 

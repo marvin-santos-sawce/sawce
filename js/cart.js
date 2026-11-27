@@ -16,6 +16,7 @@ function escapeCartHTML(value) {
 
 window.CART = {
   items: [],
+  coupon: null,
 
   add(productName, pricePix, personalization = null) {
     const existing = this.items.find(item => item.name === productName && JSON.stringify(item.personalization) === JSON.stringify(personalization));
@@ -32,6 +33,7 @@ window.CART = {
 
   remove(productName, personalization = null) {
     this.items = this.items.filter(item => !(item.name === productName && JSON.stringify(item.personalization) === JSON.stringify(personalization)));
+    if (!this.items.length) this.removeCoupon();
     this.save();
     this.render();
     this.updateBadge();
@@ -49,6 +51,7 @@ window.CART = {
 
   clear() {
     this.items = [];
+    this.removeCoupon();
     this.save();
     this.render();
     this.updateBadge();
@@ -63,11 +66,90 @@ window.CART = {
     this.items = saved ? JSON.parse(saved) : [];
   },
 
+  formatCurrency(value) {
+    return value.toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  },
+
   getTotal() {
     return this.items.reduce((sum, item) => {
       const price = parseFloat(item.pricePix.replace(',', '.'));
       return sum + (price * item.qty);
     }, 0);
+  },
+
+  getDiscount() {
+    if (!this.coupon) return 0;
+    const subtotal = this.getTotal();
+    const discount = this.coupon.discount_type === 'percentage'
+      ? subtotal * this.coupon.discount_value / 100
+      : this.coupon.discount_value / 100;
+    return Math.min(subtotal, discount);
+  },
+
+  getFinalTotal() {
+    return Math.max(0, this.getTotal() - this.getDiscount());
+  },
+
+  removeCoupon() {
+    this.coupon = null;
+    const input = document.getElementById('cart-coupon-input');
+    if (input) input.value = '';
+    this.setCouponMessage('');
+  },
+
+  setCouponMessage(message, isError = false) {
+    const messageElement = document.getElementById('cart-coupon-message');
+    if (!messageElement) return;
+    messageElement.textContent = message;
+    messageElement.classList.toggle('is-error', isError);
+  },
+
+  async applyCoupon(code) {
+    const normalizedCode = code.trim().toUpperCase();
+    if (!normalizedCode) {
+      this.setCouponMessage('Digite um código de cupom.', true);
+      return;
+    }
+    if (!this.items.length) {
+      this.setCouponMessage('Adicione produtos ao carrinho antes de aplicar um cupom.', true);
+      return;
+    }
+
+    const config = window.SUPABASE_CONFIG;
+    if (!config?.url || !config.publishableKey) {
+      this.setCouponMessage('Não foi possível validar o cupom. Tente novamente mais tarde.', true);
+      return;
+    }
+
+    try {
+      const query = new URLSearchParams({
+        select: 'code,discount_type,discount_value',
+        code: `eq.${normalizedCode}`,
+        is_active: 'eq.true',
+        limit: '1',
+      });
+      const response = await fetch(
+        `${config.url.replace(/\/+$/, '')}/rest/v1/coupons?${query}`,
+        { headers: { apikey: config.publishableKey } }
+      );
+      if (!response.ok) throw new Error(`Supabase (${response.status})`);
+      const coupons = await response.json();
+      if (!coupons.length) {
+        this.setCouponMessage('Cupom inválido ou inativo.', true);
+        return;
+      }
+
+      this.coupon = coupons[0];
+      document.getElementById('cart-coupon-input').value = this.coupon.code;
+      this.setCouponMessage('Cupom aplicado com sucesso.');
+      this.updateTotalDisplay();
+    } catch (error) {
+      console.error('Não foi possível validar o cupom:', error);
+      this.setCouponMessage('Não foi possível validar o cupom. Tente novamente.', true);
+    }
   },
 
   render() {
@@ -151,13 +233,16 @@ window.CART = {
     const totalValue = document.getElementById('cart-total-value');
     if (!totalValue) return;
 
-    const total = this.getTotal();
-    const formattedTotal = total.toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-
-    totalValue.textContent = `R$ ${formattedTotal}`;
+    const discountRow = document.getElementById('cart-discount-row');
+    const couponCode = document.getElementById('cart-coupon-code');
+    const discountValue = document.getElementById('cart-discount-value');
+    const discount = this.getDiscount();
+    totalValue.textContent = `R$ ${this.formatCurrency(this.getFinalTotal())}`;
+    if (discountRow && couponCode && discountValue) {
+      discountRow.hidden = !this.coupon;
+      couponCode.textContent = this.coupon ? `(${this.coupon.code})` : '';
+      discountValue.textContent = `− R$ ${this.formatCurrency(discount)}`;
+    }
   },
 
   updateBadge() {
@@ -170,7 +255,7 @@ window.CART = {
   checkout() {
     if (this.items.length === 0) {
       alert('Seu carrinho está vazio');
-      return;
+      return false;
     }
 
     const productList = this.items
@@ -183,17 +268,18 @@ window.CART = {
       })
       .join(' | ');
 
-    const total = this.getTotal();
-    const formattedTotal = total.toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
+    const formattedSubtotal = this.formatCurrency(this.getTotal());
+    const formattedTotal = this.formatCurrency(this.getFinalTotal());
+    const discountLine = this.coupon
+      ? ` Cupom ${this.coupon.code}: − R$ ${this.formatCurrency(this.getDiscount())}.`
+      : '';
 
     const msg = encodeURIComponent(
-      `Olá! Montei meu carrinho com os seguintes produtos: ${productList} Total: R$ ${formattedTotal} gostaria de seguir com minha compra.`
+      `Olá! Montei meu carrinho com os seguintes produtos: ${productList} Subtotal: R$ ${formattedSubtotal}.${discountLine} Total: R$ ${formattedTotal} gostaria de seguir com minha compra.`
     );
 
     window.open(`https://wa.me/5551997421676?text=${msg}`, '_blank', 'noopener,noreferrer');
+    return true;
   }
 };
 
@@ -223,9 +309,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (cartCheckoutBtn) {
     cartCheckoutBtn.addEventListener('click', () => {
-      window.CART.checkout();
-      window.CART.clear();
-      cartDrawer?.classList.remove('open');
+      if (window.CART.checkout()) {
+        window.CART.clear();
+        cartDrawer?.classList.remove('open');
+      }
+    });
+  }
+
+  const couponForm = document.getElementById('cart-coupon-form');
+  if (couponForm) {
+    couponForm.addEventListener('submit', event => {
+      event.preventDefault();
+      window.CART.applyCoupon(couponForm.elements.coupon.value);
     });
   }
 

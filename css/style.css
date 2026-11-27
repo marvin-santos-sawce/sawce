@@ -1202,6 +1202,9 @@ header {
   background: linear-gradient(145deg, #171d17, #090c09);
   color: var(--green);
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), inset 0 1px rgba(255, 255, 255, 0.08);
   transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
   backdrop-filter: blur(12px);
@@ -2412,6 +2415,71 @@ footer {
   background: var(--surface);
 }
 
+.cart-coupon-form {
+  margin-bottom: 0.9rem;
+}
+
+.cart-coupon-form label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.cart-coupon-entry {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cart-coupon-entry input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--black);
+  color: var(--text);
+  text-transform: uppercase;
+}
+
+.cart-coupon-entry button {
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--green);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cart-coupon-entry button:hover {
+  background: var(--green);
+  color: var(--black);
+}
+
+.cart-coupon-message {
+  min-height: 1.1em;
+  margin: 0.35rem 0 0;
+  color: var(--green);
+  font-size: 0.75rem;
+}
+
+.cart-coupon-message.is-error {
+  color: #ff777f;
+}
+
+.cart-discount-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+  color: var(--green);
+  font-size: 0.85rem;
+}
+
+.cart-discount-row[hidden] {
+  display: none;
+}
+
 .cart-total {
   display: flex;
   justify-content: space-between;
@@ -3059,9 +3127,27 @@ footer {
   background: linear-gradient(145deg, #171d17, #090c09);
   color: #25d366;
   font-size: 1.75rem;
+  padding: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), inset 0 1px rgba(255, 255, 255, 0.08);
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
   backdrop-filter: blur(12px);
+}
+
+#chatbot-widget .chatbot-btn {
+  cursor: grab;
+}
+
+#chatbot-widget .chatbot-btn.is-dragging,
+#chatbot-widget .chatbot-btn.is-dragging:hover,
+.whatsapp-float.is-dragging,
+.whatsapp-float.is-dragging:hover {
+  cursor: grabbing;
+  transition: none;
+  transform: none;
 }
 
 .whatsapp-float::before {
