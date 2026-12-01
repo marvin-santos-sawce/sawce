@@ -31,6 +31,8 @@ const lb = {
   imgs:    [],
   current: 0,
   touchStartX: 0,
+  productId: '',
+  productName: '',
 };
 
 /* ─────────────────────────────────────────────
@@ -72,6 +74,14 @@ function productShareURL(productId) {
   url.searchParams.set('produto', String(productId));
   url.hash = 'products';
   return url.toString();
+}
+
+function shareProduct(productId, productName) {
+  if (!productId || !productName) return;
+  const message = encodeURIComponent(
+    `Olha esse produto que encontrei na Sawce: ${productName}\n${productShareURL(productId)}`
+  );
+  window.open(`https://wa.me/?text=${message}`, '_blank', 'noopener,noreferrer');
 }
 
 function escapeHTML(value) {
@@ -152,9 +162,11 @@ function initPopup() {
 /* ─────────────────────────────────────────────
    LIGHTBOX
 ───────────────────────────────────────────── */
-function openLightbox(imgs, startIndex) {
+function openLightbox(imgs, startIndex, productId, productName) {
   lb.imgs    = imgs;
   lb.current = startIndex;
+  lb.productId = productId;
+  lb.productName = productName;
   updateLightboxImage();
   els.lightbox.classList.add('active');
   document.body.style.overflow = 'hidden';
@@ -184,6 +196,9 @@ function lbNavigate(dir) {
 els.lbClose.addEventListener('click', closeLightbox);
 els.lbPrev.addEventListener('click', () => lbNavigate(-1));
 els.lbNext.addEventListener('click', () => lbNavigate(+1));
+document.getElementById('lightbox-share').addEventListener('click', () => {
+  shareProduct(lb.productId, lb.productName);
+});
 
 els.lightbox.addEventListener('click', e => {
   if (e.target === els.lightbox || e.target === els.lbImg) {
@@ -327,7 +342,7 @@ function buildCard(product) {
 
   return `
     <article class="product-card" data-id="${id}">
-      <div class="product-img-wrap" data-current="0">
+      <div class="product-img-wrap" data-current="0" data-product-id="${escapeHTML(id)}" data-product="${safeName}">
         <span class="cat-tag">${escapeHTML(CAT_LABELS[cat] ?? cat)}</span>
         <span class="promo-badge">PROMOÇÃO</span>
         ${illustrative ? '<span class="image-note">Imagem ilustrativa</span>' : ''}
@@ -353,10 +368,10 @@ function buildCard(product) {
           <button class="btn-add-cart" data-product="${safeName}" data-price="${escapeHTML(pricePix ?? '')}" title="Adicionar ao carrinho" aria-label="Adicionar ${safeName} ao carrinho">
             <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
           </button>
+          <button class="btn-share-product" type="button" data-product-id="${escapeHTML(id)}" data-product="${safeName}" title="Compartilhar ${safeName}" aria-label="Compartilhar ${safeName}">
+            <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+          </button>
         </div>
-        <button class="btn-share-product" type="button" data-product-id="${escapeHTML(id)}" data-product="${safeName}">
-          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Compartilhar produto
-        </button>
       </div>
     </article>`;
 }
@@ -454,7 +469,7 @@ els.grid.addEventListener('click', e => {
     const img  = imgClick.querySelector('.product-image');
     const imgs = JSON.parse(img.dataset.imgs);
     const cur  = parseInt(imgClick.dataset.current, 10);
-    openLightbox(imgs, cur);
+    openLightbox(imgs, cur, imgClick.dataset.productId, imgClick.dataset.product);
     return;
   }
 
@@ -480,13 +495,7 @@ els.grid.addEventListener('click', e => {
   // Share a direct link to this product through WhatsApp.
   const shareBtn = e.target.closest('.btn-share-product');
   if (shareBtn) {
-    const productId = shareBtn.dataset.productId;
-    const product = shareBtn.dataset.product;
-    if (!productId || !product) return;
-    const message = encodeURIComponent(
-      `Olha esse produto que encontrei na Sawce: ${product}\n${productShareURL(productId)}`
-    );
-    window.open(`https://wa.me/?text=${message}`, '_blank', 'noopener,noreferrer');
+    shareProduct(shareBtn.dataset.productId, shareBtn.dataset.product);
     return;
   }
 
