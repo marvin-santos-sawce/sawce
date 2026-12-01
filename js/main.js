@@ -67,6 +67,13 @@ function whatsappURL(product) {
   return `https://wa.me/${CONFIG.WHATSAPP}?text=${msg}`;
 }
 
+function productShareURL(productId) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('produto', String(productId));
+  url.hash = 'products';
+  return url.toString();
+}
+
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, character => ({
     '&': '&amp;',
@@ -347,6 +354,9 @@ function buildCard(product) {
             <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
           </button>
         </div>
+        <button class="btn-share-product" type="button" data-product-id="${escapeHTML(id)}" data-product="${safeName}">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Compartilhar produto
+        </button>
       </div>
     </article>`;
 }
@@ -464,6 +474,19 @@ els.grid.addEventListener('click', e => {
     const product = buyBtn.dataset.product;
     if (!product) return;
     window.open(whatsappURL(product), '_blank', 'noopener,noreferrer');
+    return;
+  }
+
+  // Share a direct link to this product through WhatsApp.
+  const shareBtn = e.target.closest('.btn-share-product');
+  if (shareBtn) {
+    const productId = shareBtn.dataset.productId;
+    const product = shareBtn.dataset.product;
+    if (!productId || !product) return;
+    const message = encodeURIComponent(
+      `Olha esse produto que encontrei na Sawce: ${product}\n${productShareURL(productId)}`
+    );
+    window.open(`https://wa.me/?text=${message}`, '_blank', 'noopener,noreferrer');
     return;
   }
 
@@ -653,7 +676,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   try {
     await window.PRODUCTS_API.load();
     renderCategoryFilters();
+    const sharedProductId = new URLSearchParams(window.location.search).get('produto');
+    const sharedProductIndex = sharedProductId
+      ? PRODUCTS.findIndex(product => String(product.id) === sharedProductId)
+      : -1;
+    if (sharedProductIndex >= 0) {
+      state.cat = 'all';
+      if (els.searchInput) els.searchInput.value = '';
+      if (els.searchClear) els.searchClear.hidden = true;
+      state.page = Math.floor(sharedProductIndex / CONFIG.PER_PAGE) + 1;
+    }
     render();
+    if (sharedProductIndex >= 0) {
+      const sharedCard = [...els.grid.querySelectorAll('.product-card')]
+        .find(card => card.dataset.id === sharedProductId);
+      if (sharedCard) {
+        sharedCard.classList.add('is-shared-product');
+        sharedCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
   } catch (error) {
     console.error('Não foi possível carregar os produtos do Supabase.', error);
     els.grid.innerHTML = `

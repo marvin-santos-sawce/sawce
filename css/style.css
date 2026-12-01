@@ -4161,6 +4161,39 @@ body > header {
   margin-top: auto;
 }
 
+#products .btn-share-product {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 0.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid rgba(19, 210, 3, 0.35);
+  border-radius: 3px;
+  background: rgba(19, 210, 3, 0.06);
+  color: var(--text);
+  font: 500 0.75rem 'Outfit', sans-serif;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+#products .btn-share-product i {
+  color: #25d366;
+  font-size: 1rem;
+}
+
+#products .btn-share-product:hover {
+  border-color: #25d366;
+  background: rgba(37, 211, 102, 0.12);
+  color: #fff;
+}
+
+#products .product-card.is-shared-product {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px rgba(19, 210, 3, 0.25);
+}
+
 #products .btn-buy,
 #products .btn-personalize,
 #products .btn-add-cart {
